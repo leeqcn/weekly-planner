@@ -417,6 +417,12 @@ const EN = {
   '导入': 'Import',
   '载入': 'Load',
   '确认清空': 'Clear everything',
+  '粘贴 JSON 导入': 'Paste JSON',
+  '把完整的 JSON 备份（或 Supabase SQL Editor 复制的完整 JSON）粘贴到下面，不用先存成文件。':
+    'Paste a full JSON backup (or the full JSON copied from Supabase SQL Editor) below — no need to save a file first.',
+  'JSON 不完整或格式有误（如果从网页复制被截断，请改用「下载 JSON」再导入）。':
+    'JSON is incomplete or invalid (if copying from a webpage truncated it, use “Download JSON” instead).',
+  '下一步': 'Next',
 }
 
 /** 返回翻译函数。查不到就原样回落 —— 漏翻只是那句是中文，不会炸。 */

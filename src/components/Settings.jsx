@@ -11,6 +11,7 @@ import { sortCategories } from '../lib/categories'
 import { pick, tr, weekNameList, weekdayWord } from '../lib/i18n'
 import Hint from './Hint'
 import ModalBackdrop from './ModalBackdrop'
+import { unwrapBackup } from '../lib/repo/local'
 
 
 const EVERY_DAY = [1, 2, 3, 4, 5, 6, 7]
@@ -554,6 +555,9 @@ function LocalData({ planner }) {
   const fileRef = useRef(null)
   const [notice, setNotice] = useState(null) // { text, isError }
   const [confirm, setConfirm] = useState(null) // { kind: 'import' | 'sample' | 'clear', payload? }
+  const [pasteOpen, setPasteOpen] = useState(false)
+  const [pasteText, setPasteText] = useState('')
+  const [pasteError, setPasteError] = useState(null)
 
   async function handleExport() {
     setNotice(null)
@@ -575,20 +579,20 @@ function LocalData({ planner }) {
     }
   }
 
-  async function handleFileChange(e) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    setNotice(null)
+  function prepareImport(text) {
+    let parsed
     try {
-      const text = await file.text()
-      const parsed = JSON.parse(text)
-      const source = parsed?.data ?? parsed
-      if (!source || typeof source !== 'object' || !Array.isArray(source.templates)) {
-        setNotice({ text: tr('备份文件格式不对，请选择本应用导出的 JSON 文件。'), isError: true })
-        return
-      }
-      setConfirm({
+      parsed = JSON.parse(text)
+    } catch {
+      return { error: tr('JSON 不完整或格式有误（如果从网页复制被截断，请改用「下载 JSON」再导入）。') }
+    }
+    const unwrapped = unwrapBackup(parsed)
+    if (!unwrapped) {
+      return { error: tr('备份文件格式不对，请选择本应用导出的 JSON 文件。') }
+    }
+    const source = unwrapped.data
+    return {
+      confirm: {
         kind: 'import',
         payload: parsed,
         summary: {
@@ -597,10 +601,34 @@ function LocalData({ planner }) {
           habits: source.habits_log?.length ?? 0,
           rollups: source.daily_rollup?.length ?? 0,
         },
-      })
-    } catch {
-      setNotice({ text: tr('无法读取这个文件，请确认是有效的 JSON 备份。'), isError: true })
+      },
     }
+  }
+
+  async function handleFileChange(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setNotice(null)
+    const text = await file.text()
+    const res = prepareImport(text)
+    if (res.error) setNotice({ text: res.error, isError: true })
+    else setConfirm(res.confirm)
+  }
+
+  function handlePasteSubmit(e) {
+    e.preventDefault()
+    setPasteError(null)
+    const trimmed = pasteText.trim()
+    if (!trimmed) return
+    const res = prepareImport(trimmed)
+    if (res.error) {
+      setPasteError(res.error)
+      return
+    }
+    setPasteOpen(false)
+    setPasteText('')
+    setConfirm(res.confirm)
   }
 
   async function runConfirm() {
@@ -648,6 +676,16 @@ function LocalData({ planner }) {
         </button>
         <button
           type="button"
+          onClick={() => {
+            setPasteError(null)
+            setPasteText('')
+            setPasteOpen(true)
+          }}
+        >
+          {tr('粘贴 JSON 导入')}
+        </button>
+        <button
+          type="button"
           className="ghost"
           onClick={() =>
             hasData ? setConfirm({ kind: 'sample' }) : planner.loadSampleData().then(() => setNotice({ text: tr('已载入示例数据。'), isError: false }))
@@ -673,6 +711,38 @@ function LocalData({ planner }) {
 
       {notice && (
         <p className={`small ${notice.isError ? 'error-text' : 'muted'}`}>{notice.text}</p>
+      )}
+
+      {pasteOpen && (
+        <ModalBackdrop onClose={() => setPasteOpen(false)}>
+          <form
+            className="card modal wide"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handlePasteSubmit}
+          >
+            <h2>{tr('粘贴 JSON 导入')}</h2>
+            <p className="muted small">
+              {tr('把完整的 JSON 备份（或 Supabase SQL Editor 复制的完整 JSON）粘贴到下面，不用先存成文件。')}
+            </p>
+            <textarea
+              rows={8}
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              placeholder='{"app":"weekly-planner","data":{...}}'
+              autoFocus
+            />
+            {pasteError && <p className="small error-text">{pasteError}</p>}
+            <div className="modal-actions">
+              <span className="spacer" />
+              <button type="button" className="ghost" onClick={() => setPasteOpen(false)}>
+                {tr('取消')}
+              </button>
+              <button type="submit" className="primary" disabled={!pasteText.trim()}>
+                {tr('下一步')}
+              </button>
+            </div>
+          </form>
+        </ModalBackdrop>
       )}
 
       {confirm && (

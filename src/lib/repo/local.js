@@ -38,6 +38,39 @@ function normalize(raw) {
   return out
 }
 
+/**
+ * 解包导入的备份 JSON。
+ * 支持：
+ * 1. 本应用导出的标准结构：{ app, version, data: { templates, ... }, prefs }
+ * 2. 纯表集合对象：{ templates, schedule_entries, ... }
+ * 3. Supabase SQL Editor 直接导出的 JSON：[{ jsonb_build_object: { app, data: ... } }]
+ */
+export function unwrapBackup(raw) {
+  let node = raw
+  if (Array.isArray(node) && node.length === 1 && node[0] && typeof node[0] === 'object') {
+    node = node[0]
+  }
+  if (node && typeof node === 'object' && !Array.isArray(node)) {
+    const keys = Object.keys(node)
+    if (keys.length === 1 && !TABLES.includes(keys[0]) && keys[0] !== 'data') {
+      const inner = node[keys[0]]
+      if (typeof inner === 'string') {
+        try {
+          node = JSON.parse(inner)
+        } catch {
+          return null
+        }
+      } else if (inner && typeof inner === 'object') {
+        node = inner
+      }
+    }
+  }
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return null
+  const data = node.data && typeof node.data === 'object' ? node.data : node
+  if (!TABLES.some((t) => Array.isArray(data[t]))) return null
+  return { data, prefs: node.prefs ?? null }
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -394,21 +427,17 @@ export function createLocalRepo() {
       }
     },
 
-    /** 校验并导入 JSON 备份，覆盖当前本地数据。 */
+    /** 校验并导入 JSON 备份（也兼容 Supabase SQL Editor 直接导出的 JSON），覆盖当前本地数据。 */
     async importData(payload) {
-      const source = payload?.data ?? payload
-      if (!source || typeof source !== 'object') {
+      const unwrapped = unwrapBackup(payload)
+      if (!unwrapped) {
         throw new Error('INVALID_BACKUP')
       }
-      const hasKnownTable = TABLES.some((t) => Array.isArray(source[t]))
-      if (!hasKnownTable) {
-        throw new Error('INVALID_BACKUP')
-      }
-      const next = normalize(source)
+      const next = normalize(unwrapped.data)
       save(next)
-      if (payload?.prefs?.statsStart && typeof payload.prefs.statsStart === 'string') {
+      if (unwrapped.prefs?.statsStart && typeof unwrapped.prefs.statsStart === 'string') {
         try {
-          localStorage.setItem(STATS_START_KEY, payload.prefs.statsStart)
+          localStorage.setItem(STATS_START_KEY, unwrapped.prefs.statsStart)
         } catch {
           // ignore
         }
