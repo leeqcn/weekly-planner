@@ -25,17 +25,9 @@
 /* 手机上顶栏放不下时，被挤的必须是标题，不能是按钮 ——
    「统计」「设置」断成两行（统/计）比标题换行难看得多。
    标题让它自己折成两行，按钮一律不折 */
-.app-bar button,
-.app-bar .badge {
+.app-bar button {
   flex: none;
   white-space: nowrap;
-}
-
-/* 再窄就只能舍一个：「本地模式」这个提示在设置页里还有，先让它走 */
-@media (max-width: 380px) {
-  .app-bar .badge {
-    display: none;
-  }
 }
 
 .spacer {
@@ -141,12 +133,6 @@
   user-select: all;
 }
 
-.boot {
-  padding: 4rem;
-  text-align: center;
-  color: var(--ink-soft);
-}
-
 .card {
   background: var(--paper-2);
   border: 1px solid var(--rule);
@@ -176,71 +162,6 @@
 
 .card-head h2 {
   margin-bottom: 0.7rem;
-}
-
-/* -------------------------------------------------------------------- 登录 */
-.auth {
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
-  padding: 1rem;
-}
-
-.auth-card {
-  width: min(380px, 100%);
-  display: grid;
-  gap: 0.75rem;
-}
-
-.auth-card h1 {
-  font-size: 1.4rem;
-  margin-bottom: 0.25rem;
-}
-
-.google-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  padding: 0.55rem 0.9rem;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 0.92rem;
-}
-
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--ink-faint);
-  font-size: 0.75rem;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--rule);
-}
-
-.auth-email {
-  display: grid;
-  gap: 0.2rem;
-}
-
-.auth-hint {
-  border-top: 1px solid var(--rule);
-  padding-top: 0.7rem;
-  line-height: 1.6;
-}
-
-.auth-hint code {
-  font-size: 0.92em;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  padding: 0 0.25em;
-  word-break: break-all;
 }
 
 /* ---------------------------------------------------------------- Week View */

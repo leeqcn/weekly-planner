@@ -6,8 +6,8 @@ A weekly planner I built for myself. The left column is **what you meant to do**
 right is **what you actually did**, and at the end of the week it tells you where the
 hours went.
 
-No AI scheduling, no notifications, no nagging. It is a paper planner that happens to
-be electronic.
+No AI scheduling, no notifications, no nagging, no sign-in. It is a paper planner that
+happens to be electronic, with all data stored locally in your browser.
 
 | Week | Day | Habits | Stats |
 |---|---|---|---|
@@ -15,8 +15,8 @@ be electronic.
 
 > Everything in the screenshots is made-up sample data.
 
-The app is bilingual — it follows your browser language and can be switched in
-Settings.
+The app is bilingual — it follows your browser language and can be switched in the gear
+menu.
 
 ---
 
@@ -32,8 +32,11 @@ Settings.
 - **Habit tracking**: one row per habit, one column per day, tap to cycle 100 / 50 / 0.
 - **Stats**: totals by category (sleep / work / study / daily life / relax / health),
   daily averages, min and max, weekly trend, and CSV export for a spreadsheet.
-- **Works on a phone**: add it to your home screen and it behaves like an app —
-  full screen, its own icon.
+- **Works offline on a phone**: add it to your home screen and it behaves like an app —
+  full screen, its own icon, completely offline.
+- **Local storage & JSON backup**: everything stays in your browser’s `localStorage`;
+  export or import a JSON backup in Settings whenever you want to keep a copy or switch
+  devices.
 
 What it deliberately **does not** do: no notifications, no due-date reminders, no
 priority sorting. Things you would forget without a nudge — filing taxes, a certificate
@@ -46,63 +49,36 @@ No — it is a **web app**, not a program you install, so there is no `.exe` and
 in an app store. The upside is that there are no versions, updates or OS requirements
 to worry about.
 
-The trade-off is that it has to run somewhere. This setup is free:
-**Vercel** serves the page, **Supabase** stores the data. For one person, both free
-tiers are far more than enough. Set it up once and it syncs between your phone and
-your computer.
+All data lives locally in your browser (`localStorage`), so there is **no account, no
+database, and no server to maintain**. Host the static site anywhere for free (Vercel,
+Cloudflare Pages, Netlify, GitHub Pages) or run it locally on your computer.
 
-## Set up your own copy (about 15 minutes)
+## Set up your own copy (about 1 minute)
 
-No coding required, but you do have to click around two websites. Just follow along.
+It is a pure static site — **no database and no environment variables**.
 
-### Step 1: create the database (Supabase)
+### Option 1: deploy to Vercel (recommended)
 
-1. Sign up at [supabase.com](https://supabase.com), click **New project**, pick a
-   region near you. Save the database password somewhere.
-2. In the left menu open **SQL Editor** → New query.
-3. Copy the whole of [`db/schema.sql`](db/schema.sql) from this repo, paste it in and
-   press Run. “Success” means every table is in place.
-4. Go to **Project Settings → API** and note two values for the next step:
-   - **Project URL** (looks like `https://xxxx.supabase.co`)
-   - the **anon public** key (a long string)
-   > ⚠️ Do not use the `service_role` key next to it — that is the admin key and must
-   > never go into a web page.
+Click this button to copy the repo to your GitHub account and deploy it straight away:
 
-### Step 2: turn on a way to sign in
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fleeqcn%2Fweekly-planner&project-name=weekly-planner&repository-name=weekly-planner)
 
-In **Authentication → Providers**, enable one of:
+A minute later Vercel gives you a URL like `https://weekly-planner-xxx.vercel.app`.
+Open it and start using it — nothing else to configure.
 
-- **Email** (simplest): sign in with a link sent to your inbox, no password to remember.
-- **Google**: nicer to use, but you have to create an OAuth client in Google Cloud first.
+> You can also deploy it to Cloudflare Pages, Netlify, or GitHub Pages with build
+> command `npm run build` and output directory `dist`.
 
-Then, once you have signed in yourself, **turn off “Allow new users to sign up”**
-in Authentication → Sign In / Providers. Otherwise anyone who knows your URL can create
-an account inside your database.
+### Option 2: run it locally
 
-### Step 3: deploy (Vercel)
+Install [Node.js](https://nodejs.org) and run:
 
-This button copies the repo to your own GitHub account and asks for the two values from
-step 1:
+```bash
+npm install
+npm run dev
+```
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fleeqcn%2Fweekly-planner&env=VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY&envDescription=Your%20Supabase%20Project%20URL%20and%20anon%20public%20key&project-name=weekly-planner&repository-name=weekly-planner)
-
-- `VITE_SUPABASE_URL` → the Project URL
-- `VITE_SUPABASE_ANON_KEY` → the anon public key
-
-A minute or two later Vercel gives you a URL like
-`https://weekly-planner-xxx.vercel.app`.
-
-### Step 4: tell Supabase about that URL (skip this and you cannot sign in)
-
-Back in Supabase → **Authentication → URL Configuration**:
-
-- **Site URL**: the URL Vercel gave you
-- **Redirect URLs**: add `https://your-url.vercel.app/**` (do not drop the two stars)
-
-Supabase only accepts redirect targets on that allow-list. Anything else is silently
-ignored, which shows up as clicking a sign-in link and never coming back.
-
-Open the URL, sign in, and you are running.
+Open the local URL printed in the terminal.
 
 ## Add it to your phone’s home screen
 
@@ -111,35 +87,33 @@ Open your URL in the phone browser:
 - **iPhone**: Safari → Share → Add to Home Screen
 - **Android**: Chrome → menu → Install app
 
-After that it opens full screen, like an installed app.
+After that it opens full screen, like an installed app, and works **completely
+offline**.
 
 ## Questions people ask
 
 **Does it cost anything?**
-No. The Vercel and Supabase free tiers are far more than one person’s schedule needs.
-The one thing to know: a free Supabase project **is paused after about a week of
-inactivity** — one click in the dashboard brings it back, and nothing is lost.
+No. It is a static web app with no backend or database, so free static hosting costs
+nothing and never pauses due to inactivity.
 
 **Where does my data live? Can anyone else see it?**
-In your own Supabase project. Every table has row-level security: **only you, signed
-in, can read or write your rows**, and someone who is not signed in cannot read a
-single row. I cannot see your data either — your database has nothing to do with me.
+Everything lives in your own browser’s `localStorage` and **never leaves your device**.
+Nobody (including the author) can see your data.
 
-**Can I try it without setting up those two sites?**
-Yes. Download the repo, install [Node.js](https://nodejs.org) and run:
+**What if I switch devices or clear browser data?**
+Because everything is stored locally, it does not sync automatically between devices,
+and **clearing browser site data will wipe your records**. Open the gear menu →
+**Settings → Local data** to:
 
-```bash
-npm install
-npm run dev
-```
-
-Nothing to configure. Data is kept in your browser (so it does not sync between
-devices and clearing site data wipes it), which is fine for deciding whether you like
-it.
+- **Export backup (JSON)**: save all templates, schedules, habit logs and stats history
+  to a JSON file.
+- **Import backup**: restore that JSON file on another browser or device.
+- **Load sample data**: try the interface pre-filled with sample templates and habits;
+  clear it whenever you are ready to start fresh.
 
 **I forgot how something works.**
-There is a **?** in the top-right corner of the app — every gesture and feature is in
-there, in whichever language the app is showing.
+Open the gear menu in the top-right corner and tap **Help** — every gesture and feature
+is documented in whichever language the app is showing.
 
 **Can I change it to suit me?**
 Yes — MIT licence, do what you like. Developer notes are below.
@@ -150,49 +124,34 @@ Yes — MIT licence, do what you like. Developer notes are below.
 
 ```bash
 npm install
-npm run dev      # runs without Supabase, on localStorage sample data
+npm run dev      # pure client-side app on localStorage, no env vars needed
 npx oxlint src/  # lint
-npm run build
+npm run build    # static bundle in dist/
 ```
 
-With no `.env.local` the app starts in “local mode”: data in localStorage plus a set of
-sample templates. If Supabase is configured but you want the fake data back while
-working on the UI, add `VITE_USE_MOCK=1` to `.env.local`.
+## Local storage & backups
 
-## Database
+All application data is stored in `localStorage` under a single key,
+`weekly-planner:data`, managed by `src/lib/repo/local.js`. It holds seven collections:
+`templates`, `schedule_entries`, `habits_log`, `weekly_focus`, `special_days`,
+`categories`, and `daily_rollup`.
 
-A fresh project only needs [`db/schema.sql`](db/schema.sql) — seven tables, indexes,
-constraints and RLS, safe to run more than once.
+A few small UI preferences live in separate keys (`weekly-planner:lang`,
+`weekly-planner:view`, `weekly-planner:hints`, `weekly-planner:stats-start`).
 
-> It is not hand-maintained guesswork: it was diffed item by item against the result of
-> running `db/0001`–`0010` in order on an empty database — 134 structural items
-> (columns, constraints, indexes, RLS flags, policies) match exactly. The policies were
-> also exercised on a real Postgres: another user reads none of your rows, writing under
-> someone else’s `user_id` is rejected by the policy, and the anonymous role reads
-> nothing at all.
+Notes on the local storage layer:
 
-An **existing** database should apply whichever of `db/0001`–`0010` it is missing, in
-order. Each is idempotent; see the Chinese README for what each one does.
-
-### About the anon key
-
-It is compiled into the front-end bundle and **anyone who opens the site can read it**.
-That is by design, not an oversight. What actually protects the data is RLS: every table
-is “authenticated role only, and only rows whose `user_id` is yours”, with no policy at
-all for the anonymous role. Never put a `service_role` key in the front end or commit
-one — that key bypasses RLS.
-
-### Sign-in / Redirect URLs
-
-Google sign-in with email magic links as a fallback. **Supabase only honours redirect
-targets on the allow-list**; anything else is silently ignored and you land on the Site
-URL. Add all of these under Authentication → URL Configuration → **Redirect URLs**:
-
-```
-http://localhost:5173/**
-https://<your Vercel domain>/**
-https://<project>-*.vercel.app/**    # preview deploys, optional
-```
+- **Legacy migration**: if an earlier `weekly-planner:mock` key exists and
+  `weekly-planner:data` does not, it is migrated automatically on startup.
+- **Quota-friendly**: detailed `schedule_entries` are rolled up into `daily_rollup` and
+  pruned after 28 days (`RETENTION_DAYS = 28`), while `daily_rollup`, `habits_log`, and
+  templates stay forever. Years of daily use stay well under the browser’s ~5 MB
+  `localStorage` limit.
+- **Multi-tab sync**: listens to `window`’s `storage` event so edits in another tab of
+  the same browser reload automatically.
+- **JSON backup & restore**: Settings → Local data exports a full JSON snapshot
+  (running `syncRollups` first), validates and imports backups, loads optional sample
+  data (`src/lib/sampleSeed.js`), or clears all data.
 
 ## Internationalisation
 
@@ -203,7 +162,8 @@ https://<project>-*.vercel.app/**    # preview deploys, optional
 - The help page is not translated string by string: `HelpZh.jsx` and `HelpEn.jsx` are
   written separately, because a sentence-by-sentence translation of a whole document
   reads badly in both languages.
-- Language follows `navigator.language` on first run and can be changed in Settings.
+- Language follows `navigator.language` on first run and can be changed in the gear
+  menu.
 
 ## Design notes
 

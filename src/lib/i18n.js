@@ -52,27 +52,13 @@ export const DATE_FMT = {
 }
 
 const EN = {
-  // —— 登录
-  '用 Google 登录': 'Sign in with Google',
-  '邮箱登录链接': 'Email me a sign-in link',
-  '发送': 'Send',
-  '发送中…': 'Sending…',
-  '跳转中…': 'Redirecting…',
-  '或': 'or',
-  '登录链接已发到邮箱。如果点开后跳到了别的站点，看下面那行说明。':
-    'Check your inbox for the sign-in link. If it takes you somewhere else, see the note below.',
-
   // —— 顶栏 / 通用
   '统计': 'Stats',
   '设置': 'Settings',
   '帮助': 'Help',
-  '退出': 'Sign out',
   '载入中…': 'Loading…',
   '读取中…': 'Loading…',
   '手势和功能说明': 'Gestures and features',
-  '没有配置 .env.local，数据存在浏览器本地':
-    'No .env.local — data lives in this browser only',
-  '本地模式': 'Local mode',
   '语言': 'Language',
   '保存': 'Save',
   '取消': 'Cancel',
@@ -116,10 +102,10 @@ const EN = {
   '点标题就能改这条模板，不用横着滚到最后去找「编辑」。':
     'Tap a title to edit that template — no need to scroll right for the Edit button.',
   '撤销失败': 'Undo failed',
-  '这条在服务器上已经没有了。页面刚刚重新读过，再试一次就好。':
-    'That one no longer exists on the server. The page has just been reloaded — try again.',
-  '登录状态过期了（页面在后台挂太久）。刷新一下页面重新登录，这次的改动没有保存。':
-    'Your session expired (the page sat in the background too long). Reload the page to sign in again — this change was not saved.',
+  '这条数据已经不存在了。页面刚刚重新读取过，再试一次就好。':
+    'That item no longer exists. The page has just been reloaded — try again.',
+  '浏览器本地存储空间已满，改动没有保存。可以先在「设置」里导出 JSON 备份，再清理部分浏览器数据。':
+    'Browser local storage is full, so this change was not saved. Export a JSON backup in Settings and free up some site storage.',
   '编辑': 'Edit',
   '完成': 'Done',
   '未完成': 'Not done',
@@ -351,10 +337,6 @@ const EN = {
     'Below 50% logged, take every number here with a pinch of salt — the unlogged hours went somewhere.',
   '细线是每周实际，粗线是 EWMA（平滑掉单周的意外）。 纵轴是':
     'Thin line = each week’s actual, thick line = EWMA (smooths out one-off weeks). The y-axis is ',
-  '点了登录链接却没回到这里？去 Supabase → Authentication → URL Configuration → Redirect URLs，把':
-    'Clicked the sign-in link and did not come back here? In Supabase → Authentication → URL Configuration → Redirect URLs, add ',
-  '加进白名单。 不在白名单里的地址会被静默忽略，直接退回 Site URL。':
-    ' to the allow-list. Addresses that are not on it are silently ignored and you land on the Site URL instead.',
   '长按空白处': 'Long-press empty space',
   '（或点栏头的 ＋）在那个时间加一条：从今天还没安排的事里挑一件， 或者直接写一件新的。两栏都行 —— 加到右边就是「做了」，加到左边是「打算做」。 拖块左边的竖条挪时间，拖底边改时长。':
     ' (or tap the + in the column header) to add an entry at that time: pick something still unscheduled today, or write a new one. Either column works — on the right it means “did it”, on the left “plan to”. Drag the strip on a block’s left edge to move it, drag the bottom edge to resize. ',
@@ -384,7 +366,7 @@ const EN = {
   '只有事，没有时间': 'Just the thing, no time',
   '每天重复，按完成度打卡': 'Repeats daily, logged as a percentage',
 
-  // —— 示例数据（没配 Supabase 时的本地演示模板）
+  // —— 示例数据（可在设置里一键载入体验）
   '上班': 'Work',
   '写周报': 'Weekly report',
   '读书': 'Reading',
@@ -398,13 +380,43 @@ const EN = {
   '只走了 20 分钟': 'only walked 20 min',
   '剩下的时间还空着': 'Free time left: ',
   '点名称可以改标题、时长或删除。': 'Tap a name to rename it, change its length or delete it.',
-  '更多设置': 'More',  '以后不再显示这些操作说明（右上角齿轮里可以打开）': 'Stop showing these how-to notes (turn them back on in the gear menu)',
+  '更多设置': 'More',
+  '以后不再显示这些操作说明（右上角齿轮里可以打开）':
+    'Stop showing these how-to notes (turn them back on in the gear menu)',
   '操作提示': 'How-to notes',
   '显示「怎么用」那类说明。数据说明（日均怎么算之类）不受影响，一直都在。':
     'Show the how-to notes. Explanations of what the numbers mean are unaffected — those always stay.',
   '开': 'On',
-  '关': 'Off',  '前一天': 'Previous day',
+  '关': 'Off',
+  '前一天': 'Previous day',
   '后一天': 'Next day',
+
+  // —— 本地数据备份
+  '本地数据': 'Local data',
+  '所有日程、模板、打卡和统计都保存在当前浏览器的本地存储里，完全离线可用，不上传服务器。清理浏览器站点数据会清空记录，换设备或定期留底请导出 JSON 备份。':
+    'All schedules, templates, habit logs and stats live in this browser’s local storage — fully offline, never sent to a server. Clearing site data wipes them, so export a JSON backup regularly or to move to another device.',
+  '导出备份 (JSON)': 'Export backup (JSON)',
+  '导入备份': 'Import backup',
+  '载入示例数据': 'Load sample data',
+  '清空数据': 'Clear all data',
+  '已导出本地数据备份。': 'Backup exported.',
+  '备份已导入。': 'Backup imported.',
+  '已载入示例数据。': 'Sample data loaded.',
+  '已清空全部本地数据。': 'All local data cleared.',
+  '备份文件格式不对，请选择本应用导出的 JSON 文件。':
+    'That does not look like a Weekly Planner backup file. Pick a JSON file exported from this app.',
+  '无法读取这个文件，请确认是有效的 JSON 备份。':
+    'Could not read that file — make sure it is a valid JSON backup.',
+  '确认导入备份': 'Import backup?',
+  '确认载入示例数据': 'Load sample data?',
+  '确认清空全部数据': 'Clear all data?',
+  '载入示例数据会覆盖当前已有的模板与日程。如需保留现有记录，请先导出备份。':
+    'Loading sample data will replace your current templates and schedule. Export a backup first if you want to keep them.',
+  '这将删除当前浏览器里的所有模板、日程、打卡和统计历史，且无法撤销。建议先导出备份。':
+    'This deletes every template, entry, habit log and stat rollup in this browser and cannot be undone. Export a backup first if in doubt.',
+  '导入': 'Import',
+  '载入': 'Load',
+  '确认清空': 'Clear everything',
 }
 
 /** 返回翻译函数。查不到就原样回落 —— 漏翻只是那句是中文，不会炸。 */

@@ -1,11 +1,24 @@
-import { rowGone } from './errors'
+import { rowGone, storageFull } from './errors'
 
 /**
- * 本地 mock 仓库：数据存 localStorage，不需要 Supabase 也能把 UI 跑起来。
- * 接口与 supabase.js 完全一致，App 层感知不到差别 —— 包括「要改的那一行
- * 不在了」这种出错的样子，不然本地跑不出线上才有的那类毛病。
+ * 本地存储仓库：全部数据存进浏览器的 localStorage，不依赖任何后端或登录。
+ *
+ * 键名用 `weekly-planner:data`；如果之前在旧版的本地模式（`weekly-planner:mock`）
+ * 下留过数据，首次启动时会自动迁过来，不丢记录。
  */
-const KEY = 'weekly-planner:mock'
+export const STORAGE_KEY = 'weekly-planner:data'
+const LEGACY_KEY = 'weekly-planner:mock'
+const STATS_START_KEY = 'weekly-planner:stats-start'
+
+const TABLES = [
+  'templates',
+  'schedule_entries',
+  'habits_log',
+  'weekly_focus',
+  'special_days',
+  'categories',
+  'daily_rollup',
+]
 
 const EMPTY = {
   templates: [],
@@ -17,16 +30,33 @@ const EMPTY = {
   daily_rollup: [],
 }
 
+function normalize(raw) {
+  const out = {}
+  for (const table of TABLES) {
+    out[table] = Array.isArray(raw?.[table]) ? raw[table] : []
+  }
+  return out
+}
+
 function load() {
   try {
-    return { ...EMPTY, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return normalize(null)
+    return normalize(JSON.parse(raw))
   } catch {
-    return { ...EMPTY }
+    return normalize(null)
   }
 }
 
 function save(db) {
-  localStorage.setItem(KEY, JSON.stringify(db))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  } catch (e) {
+    if (e?.name === 'QuotaExceededError' || e?.code === 22 || e?.code === 1014) {
+      throw storageFull()
+    }
+    throw e
+  }
   return db
 }
 
@@ -40,16 +70,32 @@ function mutate(fn) {
 const uid = () => crypto.randomUUID()
 const inRange = (row, from, to) => row.date >= from && row.date <= to
 
-export function createMockRepo(seed) {
-  if (!localStorage.getItem(KEY) && seed) save({ ...EMPTY, ...seed })
+/** 按 planned_start 升序排，没有计划时间的放后面（与原先数据库排序一致）。 */
+function byPlannedStart(a, b) {
+  if (a.planned_start == null && b.planned_start == null) return 0
+  if (a.planned_start == null) return 1
+  if (b.planned_start == null) return -1
+  return String(a.planned_start).localeCompare(String(b.planned_start))
+}
+
+export function createLocalRepo() {
+  // 平滑迁移旧版 `weekly-planner:mock` 的数据，避免升级后记录消失
+  try {
+    if (!localStorage.getItem(STORAGE_KEY)) {
+      const legacy = localStorage.getItem(LEGACY_KEY)
+      if (legacy) {
+        const parsed = JSON.parse(legacy)
+        if (parsed && typeof parsed === 'object') {
+          save(normalize(parsed))
+        }
+      }
+    }
+  } catch {
+    // 隐私模式或旧数据损坏时不阻断启动
+  }
 
   return {
-    mode: 'mock',
-
-    /** 本地模式没有登录这回事，永远算「还登录着」。 */
-    async ensureSession() {
-      return true
-    },
+    mode: 'local',
 
     async listTemplates() {
       return load().templates
@@ -120,7 +166,9 @@ export function createMockRepo(seed) {
 
     async listEntries(from, to) {
       // 删掉的不出现在任何界面里
-      return load().schedule_entries.filter((e) => inRange(e, from, to) && !e.deleted_at)
+      return load()
+        .schedule_entries.filter((e) => inRange(e, from, to) && !e.deleted_at)
+        .sort(byPlannedStart)
     },
 
     /**
@@ -172,7 +220,7 @@ export function createMockRepo(seed) {
       })
     },
 
-    /** 打墓碑而不是真删 —— 见 db/0009。 */
+    /** 打墓碑而不是真删：保留 (template_id, date) 占位，防止刷新后被模板重新生成。 */
     async deleteEntry(id) {
       mutate((db) => {
         const row = db.schedule_entries.find((e) => e.id === id)
@@ -251,7 +299,9 @@ export function createMockRepo(seed) {
     },
 
     async listCategories() {
-      return load().categories
+      return load().categories.sort(
+        (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0),
+      )
     },
 
     async createCategory(data) {
@@ -280,7 +330,9 @@ export function createMockRepo(seed) {
     },
 
     async listRollups(from, to) {
-      return load().daily_rollup.filter((r) => inRange(r, from, to))
+      return load()
+        .daily_rollup.filter((r) => inRange(r, from, to))
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
     },
 
     /** 幂等覆盖：同一个 (date, category_key) 有就改、没有就加。 */
@@ -323,6 +375,55 @@ export function createMockRepo(seed) {
         //   后者是明细被删之后时间统计仅有的来源。
         return before - db.schedule_entries.length
       })
+    },
+
+    /** 导出全部本地数据（JSON 备份），方便换设备或留底。 */
+    async exportData() {
+      let statsStart = null
+      try {
+        statsStart = localStorage.getItem(STATS_START_KEY)
+      } catch {
+        // ignore
+      }
+      return {
+        app: 'weekly-planner',
+        version: 1,
+        exported_at: new Date().toISOString(),
+        data: load(),
+        prefs: { statsStart },
+      }
+    },
+
+    /** 校验并导入 JSON 备份，覆盖当前本地数据。 */
+    async importData(payload) {
+      const source = payload?.data ?? payload
+      if (!source || typeof source !== 'object') {
+        throw new Error('INVALID_BACKUP')
+      }
+      const hasKnownTable = TABLES.some((t) => Array.isArray(source[t]))
+      if (!hasKnownTable) {
+        throw new Error('INVALID_BACKUP')
+      }
+      const next = normalize(source)
+      save(next)
+      if (payload?.prefs?.statsStart && typeof payload.prefs.statsStart === 'string') {
+        try {
+          localStorage.setItem(STATS_START_KEY, payload.prefs.statsStart)
+        } catch {
+          // ignore
+        }
+      }
+      return next
+    },
+
+    /** 整库替换为给定数据（如载入示例数据）。 */
+    async replaceData(nextDb) {
+      return save(normalize(nextDb))
+    },
+
+    /** 清空全部本地数据。 */
+    async clearAll() {
+      return save({ ...EMPTY })
     },
   }
 }

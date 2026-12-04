@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { dateKey, fromDateKey } from '../lib/dates'
 import { TYPES } from '../lib/schedule'
 import { formatClock, parseClock } from '../lib/time'
@@ -165,6 +165,8 @@ export default function Settings({ planner, onBack }) {
       <Uncategorized planner={planner} />
 
       <SpecialDays planner={planner} />
+
+      <LocalData planner={planner} />
 
       {draft && (
         <ModalBackdrop onClose={() => setDraft(null)}>
@@ -538,6 +540,191 @@ function SpecialDays({ planner }) {
         </ul>
       )}
       <p className="muted small">{tr('这里只列出当前这一周的标记。')}</p>
+    </section>
+  )
+}
+
+/**
+ * 本地数据管理：JSON 备份导出 / 导入、载入示例数据、清空全部数据。
+ *
+ * 所有数据都在浏览器的 localStorage 里，不会上传到任何服务器；
+ * 换设备、清浏览器缓存前，从这里导出一个 JSON 文件即可。
+ */
+function LocalData({ planner }) {
+  const fileRef = useRef(null)
+  const [notice, setNotice] = useState(null) // { text, isError }
+  const [confirm, setConfirm] = useState(null) // { kind: 'import' | 'sample' | 'clear', payload? }
+
+  async function handleExport() {
+    setNotice(null)
+    try {
+      const backup = await planner.exportBackup()
+      const blob = new Blob([JSON.stringify(backup, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `weekly-planner-backup-${dateKey(new Date())}.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(a.href)
+      setNotice({ text: tr('已导出本地数据备份。'), isError: false })
+    } catch (e) {
+      setNotice({ text: e?.message ?? String(e), isError: true })
+    }
+  }
+
+  async function handleFileChange(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setNotice(null)
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text)
+      const source = parsed?.data ?? parsed
+      if (!source || typeof source !== 'object' || !Array.isArray(source.templates)) {
+        setNotice({ text: tr('备份文件格式不对，请选择本应用导出的 JSON 文件。'), isError: true })
+        return
+      }
+      setConfirm({
+        kind: 'import',
+        payload: parsed,
+        summary: {
+          templates: source.templates?.length ?? 0,
+          entries: source.schedule_entries?.length ?? 0,
+          habits: source.habits_log?.length ?? 0,
+          rollups: source.daily_rollup?.length ?? 0,
+        },
+      })
+    } catch {
+      setNotice({ text: tr('无法读取这个文件，请确认是有效的 JSON 备份。'), isError: true })
+    }
+  }
+
+  async function runConfirm() {
+    if (!confirm) return
+    const action = confirm
+    setConfirm(null)
+    setNotice(null)
+    try {
+      if (action.kind === 'import') {
+        await planner.importBackup(action.payload)
+        setNotice({ text: tr('备份已导入。'), isError: false })
+      } else if (action.kind === 'sample') {
+        await planner.loadSampleData()
+        setNotice({ text: tr('已载入示例数据。'), isError: false })
+      } else if (action.kind === 'clear') {
+        await planner.clearAllData()
+        setNotice({ text: tr('已清空全部本地数据。'), isError: false })
+      }
+    } catch (e) {
+      setNotice({
+        text:
+          e?.message === 'INVALID_BACKUP'
+            ? tr('备份文件格式不对，请选择本应用导出的 JSON 文件。')
+            : (e?.message ?? String(e)),
+        isError: true,
+      })
+    }
+  }
+
+  const hasData = planner.templates.length > 0 || planner.entries.length > 0
+
+  return (
+    <section className="card">
+      <h2>{tr('本地数据')}</h2>
+      <p className="muted small">
+        {tr('所有日程、模板、打卡和统计都保存在当前浏览器的本地存储里，完全离线可用，不上传服务器。清理浏览器站点数据会清空记录，换设备或定期留底请导出 JSON 备份。')}
+      </p>
+
+      <div className="row-gap">
+        <button type="button" onClick={handleExport}>
+          {tr('导出备份 (JSON)')}
+        </button>
+        <button type="button" onClick={() => fileRef.current?.click()}>
+          {tr('导入备份')}
+        </button>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() =>
+            hasData ? setConfirm({ kind: 'sample' }) : planner.loadSampleData().then(() => setNotice({ text: tr('已载入示例数据。'), isError: false }))
+          }
+        >
+          {tr('载入示例数据')}
+        </button>
+        <button
+          type="button"
+          className="ghost danger"
+          onClick={() => setConfirm({ kind: 'clear' })}
+        >
+          {tr('清空数据')}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={handleFileChange}
+          hidden
+        />
+      </div>
+
+      {notice && (
+        <p className={`small ${notice.isError ? 'error-text' : 'muted'}`}>{notice.text}</p>
+      )}
+
+      {confirm && (
+        <ModalBackdrop onClose={() => setConfirm(null)}>
+          <div className="card modal" onClick={(e) => e.stopPropagation()}>
+            <h2>
+              {confirm.kind === 'import'
+                ? tr('确认导入备份')
+                : confirm.kind === 'sample'
+                  ? tr('确认载入示例数据')
+                  : tr('确认清空全部数据')}
+            </h2>
+            {confirm.kind === 'import' && (
+              <p className="small">
+                {pick(
+                  () =>
+                    `将覆盖当前浏览器里的所有数据。备份包含 ${confirm.summary.templates} 个模板、${confirm.summary.entries} 条日程、${confirm.summary.habits} 条打卡记录、${confirm.summary.rollups} 条统计汇总。`,
+                  () =>
+                    `This will replace all data currently in this browser. The backup contains ${confirm.summary.templates} templates, ${confirm.summary.entries} entries, ${confirm.summary.habits} habit logs, and ${confirm.summary.rollups} stat rollups.`,
+                )}
+              </p>
+            )}
+            {confirm.kind === 'sample' && (
+              <p className="small">
+                {tr('载入示例数据会覆盖当前已有的模板与日程。如需保留现有记录，请先导出备份。')}
+              </p>
+            )}
+            {confirm.kind === 'clear' && (
+              <p className="small">
+                {tr('这将删除当前浏览器里的所有模板、日程、打卡和统计历史，且无法撤销。建议先导出备份。')}
+              </p>
+            )}
+            <div className="modal-actions">
+              <span className="spacer" />
+              <button type="button" className="ghost" onClick={() => setConfirm(null)}>
+                {tr('取消')}
+              </button>
+              <button
+                type="button"
+                className={confirm.kind === 'clear' ? 'danger' : 'primary'}
+                onClick={runConfirm}
+              >
+                {confirm.kind === 'import'
+                  ? tr('导入')
+                  : confirm.kind === 'sample'
+                    ? tr('载入')
+                    : tr('确认清空')}
+              </button>
+            </div>
+          </div>
+        </ModalBackdrop>
+      )}
     </section>
   )
 }

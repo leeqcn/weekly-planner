@@ -555,6 +555,11 @@ export default function HelpEn({ onBack }) {
           <li>
             <b>Language</b>: Chinese or English. It follows your browser by default.
           </li>
+          <li>
+            <b>Local data</b>: everything is stored locally in this browser. At the bottom
+            of Settings you can export or import a JSON backup (handy for moving devices
+            or keeping a copy), load sample data, or clear everything.
+          </li>
         </ul>
       </section>
 
@@ -566,8 +571,9 @@ export default function HelpEn({ onBack }) {
           ordinary app, with no browser address bar.
         </p>
         <p className="muted small">
-          The interface itself opens offline, but reading and writing data needs a
-          connection.
+          All data lives in your browser’s local storage, so once installed it works{' '}
+          <b>completely offline</b>. Clearing browser site data will wipe your records —
+          export a JSON backup from Settings → Local data now and then to stay safe.
         </p>
       </section>
 

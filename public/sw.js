@@ -1,5 +1,5 @@
 // 手写的 service worker，没用 vite-plugin-pwa —— 依赖越少越好。
-// 目标只有一个：装到桌面后离线还能打开外壳。数据本来就要联网。
+// 目标：装到桌面后断网也能完整使用（界面走缓存，数据走浏览器 localStorage）。
 // 下面这两行会在构建时被 vite.config.js 里的插件替换成真实的版本号和文件清单。
 // 必须预缓存：service worker 是页面 load 之后才注册的，首次访问那批资源
 // 根本没经过它的 fetch 处理，不预缓存的话第一次断网就是白屏。
@@ -45,8 +45,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
 
-  // Supabase 是跨域请求 —— 一律直连，不拦截也不缓存。
-  // 缓存登录态或接口数据只会带来过期数据和莫名其妙的 bug。
+  // 跨域请求一律直连，不拦截也不缓存。
   if (new URL(request.url).origin !== self.location.origin) return
 
   event.respondWith(

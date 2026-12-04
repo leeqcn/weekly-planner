@@ -67,7 +67,7 @@ const packView = (v) =>
 const unpackView = (v) =>
   v?.name === 'day' && v.date ? { name: 'day', date: fromDateKey(v.date) } : { name: v?.name ?? 'week' }
 
-export default function Planner({ repo, onSignOut }) {
+export default function Planner({ repo }) {
   const planner = usePlanner(repo)
   const [view, setViewState] = useState(initialView)
 
@@ -248,16 +248,13 @@ export default function Planner({ repo, onSignOut }) {
     <div className="app">
       <header className="app-bar">
         <span className="brand">Weekly Planner</span>
-        {planner.mode === 'mock' && (
-          <span className="badge" title={tr('没有配置 .env.local，数据存在浏览器本地')}>{tr('本地模式')}</span>
-        )}
         <span className="spacer" />
         {planner.loading && <span className="muted small">{tr('载入中…')}</span>}
 
-        {/* 「统计」是每周都会去的地方，留成文字；设置 / 帮助 / 语言 / 退出
+        {/* 「统计」是每周都会去的地方，留成文字；设置 / 帮助 / 语言 / 操作提示
             都是偶尔一次，收进齿轮里 —— 顶栏在 320px 上本来就快挤不下了 */}
         <button className="ghost" onClick={() => setView({ name: 'stats' })}>{tr('统计')}</button>
-        <GearMenu setView={setView} onSignOut={onSignOut} />
+        <GearMenu setView={setView} />
       </header>
 
       {planner.error && (
@@ -344,7 +341,7 @@ export default function Planner({ repo, onSignOut }) {
  * 用 <details> 而不是自己写一套开合 + 点外面关闭：浏览器原生就管好了
  * 键盘、焦点和 Esc，少写一堆容易出错的代码。
  */
-function GearMenu({ setView, onSignOut }) {
+function GearMenu({ setView }) {
   const { lang, setLang } = useLang()
   const hints = useSyncExternalStore(subscribeHints, getHints, getHints)
   const box = useRef(null)
@@ -401,13 +398,6 @@ function GearMenu({ setView, onSignOut }) {
           <button className={`chip${hints ? ' selected' : ''}`} onClick={() => setHints(true)}>{tr('开')}</button>
           <button className={`chip${hints ? '' : ' selected'}`} onClick={() => setHints(false)}>{tr('关')}</button>
         </div>
-
-        {onSignOut && (
-          <>
-            <div className="gear-sep" />
-            <button className="gear-item" onClick={onSignOut}>{tr('退出')}</button>
-          </>
-        )}
       </div>
     </details>
   )

@@ -3,6 +3,8 @@ import { buildEntriesFor } from '../lib/generate'
 import { addDays, dateKey, retentionCutoff, weekDays, weekStart, combineDateTime } from '../lib/dates'
 import { DEFAULT_CATEGORIES } from '../lib/categories'
 import { buildRollups, staleRollupKeys } from '../lib/rollup'
+import { buildSeed } from '../lib/sampleSeed'
+import { STORAGE_KEY } from '../lib/repo/local'
 import { tr } from '../lib/i18n'
 
 /**
@@ -23,28 +25,23 @@ const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj?.[k] ?? n
 /**
  * 写失败时屏幕顶上该显示什么。
  *
- * ROW_GONE 是仓库层判出来的「这条在服务器上已经不在了」；PGRST116 是
- * PostgREST 在 .single() 一行都没匹配上时的原始代码，同一件事，只是从别的
- * 路径漏过来的。这两种都不该把 “Cannot coerce the result to a single JSON
- * object” 原样甩给人看 —— 那句话既看不懂，也不说该怎么办。
- *
- * detail 是给我看的：出错的时候手机上看不了 console（安卓要开发者模式加
- * 一根线，iPhone 要一台 Mac），指望不上。所以把技术细节收在错误条里的
- * 「详情」后面，截个图就能发过来。
+ * ROW_GONE 是仓库层判出来的「这条在本地数据里已经不在了」（常见于同时开了两个标签页）；
+ * STORAGE_FULL 是浏览器 localStorage 空间满。
+ * detail 把技术细节收在错误条里的「详情」后面，方便排查。
  */
 function describeWriteError(e) {
-  const gone = e?.code === 'ROW_GONE' || e?.code === 'PGRST116'
-  const noSession = e?.code === 'NO_SESSION' || e?.code === 'PGRST301'
+  const gone = e?.code === 'ROW_GONE'
+  const full = e?.code === 'STORAGE_FULL'
   return {
-    message: noSession
-      ? tr('登录状态过期了（页面在后台挂太久）。刷新一下页面重新登录，这次的改动没有保存。')
+    message: full
+      ? tr('浏览器本地存储空间已满，改动没有保存。可以先在「设置」里导出 JSON 备份，再清理部分浏览器数据。')
       : gone
-        ? tr('这条在服务器上已经没有了。页面刚刚重新读过，再试一次就好。')
+        ? tr('这条数据已经不存在了。页面刚刚重新读取过，再试一次就好。')
         : (e?.message ?? String(e)),
     detail: [
       e?.code ?? 'ERR',
       e?.table && e?.rowId ? `${e.table} id=${e.rowId}` : null,
-      gone || noSession ? null : e?.message,
+      gone || full ? null : e?.message,
       new Date().toLocaleString(),
     ]
       .filter(Boolean)
@@ -184,21 +181,11 @@ export function usePlanner(repo) {
    * 切回前台时把这个页面「重新对一遍表」。
    *
    * 手机上很少有人真去关标签页，都是切到别的程序、过几个小时甚至隔夜再回来。
-   * 而这个 app 只在打开时读一次、也没有实时订阅 —— 挂久了三样东西同时变旧：
+   * 挂久了两样东西会变旧：
+   *   1. **「今天是几号」**：monday 是挂载时算一次的。挂过一夜，界面上的「本周」可能已经是上周了。
+   *   2. **内存里的数据**：期间如果在同一浏览器的另一个标签页改过，重新读一遍就能对上。
    *
-   *   1. **登录状态**：access token 默认一小时过期。回来后手一点就发请求，
-   *      带着过期身份的写会被 RLS 挡成「影响 0 行」，报出来是一句看不懂的
-   *      “Cannot coerce the result to a single JSON object”，
-   *      看起来像「这条数据没了」，其实是「这次请求不算你」。
-   *   2. **内存里的数据**：期间在别处（另一台设备、Supabase 后台）改过的，
-   *      这边完全不知道，手里还攥着已经不存在的 id。
-   *   3. **「今天是几号」**：monday 是挂载时算一次的。挂过一夜，界面上的
-   *      「本周」可能已经是上周了。
-   *
-   * 所以顺序是：先确认登录 -> 跨天的话把周挪回来 -> 重新读。
-   *
-   * 只在**离开超过 30 秒**时才做：下拉一下通知栏、瞄一眼别的 app 就回来，
-   * 这种一天几十次，每次都重来一遍纯属浪费。
+   * 只在**离开超过 30 秒**时才做：下拉一下通知栏、瞄一眼别的 app 就回来，不重复刷。
    */
   const hiddenAt = useRef(null)
   const lastSeen = useRef(new Date())
@@ -209,8 +196,6 @@ export function usePlanner(repo) {
       const away = hiddenAt.current ? Date.now() - hiddenAt.current : 0
       hiddenAt.current = null
       if (away < RESYNC_AFTER_MS) return
-
-      await repo.ensureSession?.().catch(() => {})
 
       // 跨过午夜了。本来就在看「本周」的，跟着翻到新的本周；
       // 特意翻到别的周去看的，不动他 —— 他正看着的东西不该被系统挪走。
@@ -232,14 +217,20 @@ export function usePlanner(repo) {
       if (document.visibilityState === 'hidden') hiddenAt.current = Date.now()
       else resync()
     }
+    const onStorage = (e) => {
+      if (e.key === STORAGE_KEY) load()
+    }
     document.addEventListener('visibilitychange', onVisibility)
     // iOS 从后台回来有时只发 focus 不发 visibilitychange，两个都听
     window.addEventListener('focus', resync)
+    // 同一浏览器开了多个标签页时，另一页改了本地存储这里自动同步
+    window.addEventListener('storage', onStorage)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('focus', resync)
+      window.removeEventListener('storage', onStorage)
     }
-  }, [load, repo, monday])
+  }, [load, monday])
 
   const generateWeek = useCallback(async () => {
     try {
@@ -531,6 +522,49 @@ export function usePlanner(repo) {
         () => repo.setSpecialDay(date, label),
         () => repo.setSpecialDay(date, before),
       )
+    },
+
+    exportBackup: async () => {
+      const today = dateKey(new Date())
+      await syncRollups(repo, retentionCutoff(RETENTION_DAYS), today).catch(() => {})
+      return repo.exportData()
+    },
+
+    importBackup: async (payload) => {
+      const next = await repo.importData(payload)
+      undoStack.current = []
+      setUndoLabel(null)
+      if (!next.categories.length) {
+        for (const c of DEFAULT_CATEGORIES) await repo.createCategory(c)
+      }
+      await load()
+      return next
+    },
+
+    loadSampleData: async () => {
+      const seed = buildSeed()
+      await repo.replaceData(seed)
+      undoStack.current = []
+      setUndoLabel(null)
+      const loaded = await load()
+      if (loaded) {
+        const today = dateKey(new Date())
+        if (toKey >= today) {
+          const rows = buildEntriesFor(loaded.templates, days, loaded.entryKeys, today)
+          if (rows.length) {
+            await repo.createEntries(rows)
+            await load()
+          }
+        }
+      }
+    },
+
+    clearAllData: async () => {
+      await repo.clearAll()
+      undoStack.current = []
+      setUndoLabel(null)
+      for (const c of DEFAULT_CATEGORIES) await repo.createCategory(c)
+      await load()
     },
   }
 }

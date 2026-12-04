@@ -41,59 +41,35 @@
 没有 —— 它是**网页**，不是要装的软件，所以不存在 `.exe` 或者上架的 App。
 也正因为这样，你不用管什么版本、更新、系统兼容。
 
-代价是它得跑在某个地方。下面这套是免费的：
-**Vercel** 放网页，**Supabase** 存数据，两家的免费额度对一个人来说绰绰有余。
-配好一次，之后手机电脑打开网址就能用，数据自动同步。
+**所有数据都存在你自己的浏览器本地（`localStorage`）**，不需要注册账号、不需要建数据库，
+也不连接任何后端服务器。找一个免费静态托管（比如 Vercel / Netlify / GitHub Pages）
+点一下部署，或者干脆在自己电脑上跑起来就能直接用，装到手机主屏幕后**断网也能完整使用**。
 
-## 自己装一份（大约 15 分钟）
+## 自己部署一份（约 1 分钟）
 
-不需要写代码，但要在两个网站上点一点。跟着做就行。
+完全是纯静态网页，**不需要数据库，也不需要任何环境变量**。
 
-### 第 1 步：建数据库（Supabase）
+### 方式一：一键部署到 Vercel（推荐）
 
-1. 去 [supabase.com](https://supabase.com) 注册，**New project**，
-   地区选离你近的（比如东京 / 新加坡）。数据库密码随便设一个，存好。
-2. 项目建好后，左边菜单 **SQL Editor** → New query。
-3. 把本仓库 [`db/schema.sql`](db/schema.sql) 的内容**整个复制粘贴进去**，
-   点 Run。看到 Success 就成了 —— 表全建好了。
-4. 左边 **Project Settings → API**，记下两个值待会儿要用：
-   - **Project URL**（形如 `https://xxxx.supabase.co`）
-   - **anon public** 那把 key（很长一串）
-   > ⚠️ 千万别用旁边那把 `service_role` —— 那是管理员钥匙，不能放进网页。
+点下面这个按钮，把仓库复制到你的 GitHub 并直接部署：
 
-### 第 2 步：设置登录方式
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fleeqcn%2Fweekly-planner&project-name=weekly-planner&repository-name=weekly-planner)
 
-左边 **Authentication → Providers**，开一个就行：
+等一分钟左右，Vercel 会给你一个网址（形如 `https://weekly-planner-xxx.vercel.app`）。
+打开就能直接用，没有任何配置步骤。
 
-- **Email**（最省事）：打开它，用邮箱收登录链接（magic link）登录，不用记密码。
-- **Google**：更方便，但要去 Google Cloud 建一个 OAuth Client，稍微麻烦点。
+> 同理也可以直接部署到 Cloudflare Pages、Netlify、GitHub Pages，构建命令 `npm run build`，输出目录 `dist`。
 
-然后在 **Authentication → Sign In / Providers** 里
-**关掉 "Allow new users to sign up"**（自己注册完之后再关）。
-不关的话，任何知道你网址的人都能在你的数据库里建账号。
+### 方式二：在本机直接跑
 
-### 第 3 步：部署（Vercel）
+装好 [Node.js](https://nodejs.org) 后运行：
 
-点这个按钮，它会把仓库复制一份到你的 GitHub，然后问你要上面那两个值：
+```bash
+npm install
+npm run dev
+```
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fleeqcn%2Fweekly-planner&env=VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY&envDescription=Supabase%20%E7%9A%84%20Project%20URL%20%E5%92%8C%20anon%20public%20key&project-name=weekly-planner&repository-name=weekly-planner)
-
-- `VITE_SUPABASE_URL` → 填 Project URL
-- `VITE_SUPABASE_ANON_KEY` → 填 anon public key
-
-等一两分钟，Vercel 会给你一个网址，形如 `https://weekly-planner-xxx.vercel.app`。
-
-### 第 4 步：把网址告诉 Supabase（不做这步登不进去）
-
-回到 Supabase → **Authentication → URL Configuration**：
-
-- **Site URL** 填 Vercel 给你的那个网址
-- **Redirect URLs** 里加一行：`https://你的网址.vercel.app/**`（末尾两个星号别漏）
-
-Supabase 只认白名单里的回跳地址，不在名单里会被静默忽略 ——
-表现就是点了登录链接却回不到你的站点。
-
-打开网址，登录，开始用。
+浏览器打开终端里提示的地址即可使用。
 
 ## 加到手机主屏幕
 
@@ -102,33 +78,27 @@ Supabase 只认白名单里的回跳地址，不在名单里会被静默忽略 �
 - **iPhone**：Safari → 分享 → 添加到主屏幕
 - **Android**：Chrome → 菜单 → 添加到主屏幕
 
-之后从图标打开就是全屏，跟装了个 App 一样。
+之后从图标打开就是全屏，跟装了个 App 一样，而且**完全离线可用**。
 
 ## 常见问题
 
 **要花钱吗？**
-不用。Vercel 和 Supabase 的免费额度对一个人的日程数据来说远远够用。
-唯一要注意的是 Supabase 免费项目**闲置一周左右会被暂停**，
-去控制台点一下就能恢复，数据不会丢。
+不用。纯静态站点，没有数据库、没有服务器，托管在 Vercel / GitHub Pages 等免费平台上长期零成本，也不存在数据库闲置暂停的问题。
 
 **数据存在哪？会不会被别人看到？**
-存在你自己的 Supabase 里。每张表都开了行级安全（RLS）：
-**只有登录的你能读写自己的行**，没登录的人一行都读不到。
-我（作者）也看不到你的数据 —— 你的数据库跟我没有任何关系。
+全部存在你当前浏览器的本地存储（`localStorage`）里，**不会上传到任何服务器**。
+没有人（包括作者）能看到你的任何记录。
 
-**不想弄这两个网站，能先试试吗？**
-能。把仓库下载下来，装好 [Node.js](https://nodejs.org) 后跑：
+**换设备或者重装浏览器怎么办？**
+因为数据只在本地浏览器里，不会自动跨设备同步，**清理浏览器站点数据也会清空记录**。
+在右上角齿轮 → **设置 → 本地数据** 里可以随时：
 
-```bash
-npm install
-npm run dev
-```
-
-什么都不用配。这时数据存在你自己的浏览器里（换设备不同步，清缓存就没了），
-适合先摸一摸看喜不喜欢。
+- **导出备份 (JSON)**：把所有模板、日程、打卡和统计历史保存成一个 JSON 文件。
+- **导入备份**：在新设备或新浏览器里选回这个文件，一键恢复。
+- **载入示例数据**：刚打开想先看看填满的样子，点一下就能体验；用完随时可以清空。
 
 **用着用着不会用了？**
-App 右上角有个 **?**，里面写了所有手势和功能。
+App 右上角齿轮菜单里有 **帮助**，里面写了所有手势和功能。
 
 **能改成我想要的样子吗？**
 可以，MIT 协议，随便改随便用。往下翻是给开发者的部分。
@@ -139,83 +109,35 @@ App 右上角有个 **?**，里面写了所有手势和功能。
 
 ```bash
 npm install
-npm run dev      # 不配 Supabase 也能跑，走 localStorage 假数据
+npm run dev      # 本地开发，纯前端 + localStorage，无需任何环境变量
 npx oxlint src/  # lint
-npm run build
+npm run build    # 构建纯静态产物到 dist/
 ```
 
-没有 `.env.local` 时自动进「本地模式」：数据存 localStorage，
-还会灌一份示例模板。已经配好 Supabase 但想继续用假数据调 UI，
-在 `.env.local` 里加 `VITE_USE_MOCK=1`。
+## 本地存储与数据备份
 
-## 数据库
+所有业务数据统一存在浏览器 `localStorage` 的 `weekly-planner:data` 键下（由 `src/lib/repo/local.js` 管理），包含 7 张逻辑表：
 
-新建的库跑一次 [`db/schema.sql`](db/schema.sql) 即可 —— 7 张表、索引、约束、RLS 全在里面，
-可重复执行。
+- `templates` — 重复模板（`event` / `todo` / `habit`）
+- `schedule_entries` — 每日具体安排（含软删除墓碑 `deleted_at`）
+- `habits_log` — 习惯每日打卡记录
+- `weekly_focus` — 每周关注重点
+- `special_days` — 特殊日标记
+- `categories` — 统计分类（只能停用不能删）
+- `daily_rollup` — 每日分类汇总（统计页的唯一数据源）
 
-> 它不是手写凑出来的：跟「从零按顺序跑完 `db/0001`–`0010`」的结果做过逐项比对，
-> 134 项结构（列 / 约束 / 索引 / RLS / 策略）完全一致；RLS 在真 Postgres 上验过 ——
-> 换个用户读不到别人的行、冒名写入被策略拒绝、匿名角色一行都读不到。
+另外还有几个轻量的界面偏好键：`weekly-planner:lang`（语言）、`weekly-planner:view`（上次停留的视图）、`weekly-planner:hints`（是否显示操作提示）、`weekly-planner:stats-start`（统计起点）。
 
-**已经在用的老库**按顺序补跑缺的迁移：
+几个与本地存储相关的实现细节：
 
-<details>
-<summary>db/0001–0010 迁移清单（老库用）</summary>
-
-- `0001_init.sql` — 建 5 张表并打开 RLS
-- `0002_entry_unique_constraint.sql` — 唯一约束修正（可选）
-- `0003_task_types.sql` — **必须跑**。类型从 `fixed_event/task/habit`
-  改成 `event/todo/habit`，同时按「有没有填时间」修正存量数据。
-  不跑的话新建模板会被 check 约束挡下来。
-- `0004_todo_progress.sql` — **必须跑**。给 `schedule_entries` 加
-  `completion_pct` 和 `note`。
-- `0005_flexible_blocks.sql` — **必须跑**。加 `min_duration_minutes` /
-  `max_duration_minutes`，待办才有时长区间。
-- `0006_color_and_keep.sql` — **必须跑**。加 `color` 和 `keep_in_todo`。
-- `0007_categories_and_rollup.sql` — **必须跑**。加 `categories` 和
-  `daily_rollup`，统计的地基。
-- `0008_category_colors.sql` — 可选，只改数据。把六个默认分类改成指定配色
-  （新建的库不用跑）。会覆盖当前颜色，跑一次就够。
-- `0009_soft_delete.sql` — **必须跑**。加 `deleted_at`，删除改成打墓碑。
-  不跑的话，Day View 里删掉的模板条目一刷新又会长回来。
-- `0010_fixed_categories.sql` — 可选。给 `categories` 加 `is_fixed`，
-  统计里就能把占比换成「占自由时间」（分母剔掉睡眠、工作这些改不动的）。
-  不跑的话统计照常，只是没有那个切换。
-
-</details>
-
-### 关于那把 anon key
-
-它会被编译进前端 JS 包，**任何打开站点的人都看得到**，这是设计如此、不是疏忽。
-挡住人的是 RLS：每张表都是「只有 authenticated 角色、且只能碰 `user_id` 是自己的行」，
-匿名角色一条策略都没有。所以别把 `service_role` key 放进前端或提交进仓库 ——
-那把是绕过 RLS 的。
-
-### 登录 / Redirect URL
-
-Google 登录为主，邮箱 magic link 兜底。**Supabase 只接受白名单里的回跳地址**，
-不在白名单里的 `redirectTo` 会被静默忽略、直接退回 Site URL。
-去 Authentication → URL Configuration → **Redirect URLs** 里加全：
-
-```
-http://localhost:5173/**
-https://<你的 Vercel 域名>/**
-https://<项目名>-*.vercel.app/**    # 预览部署，可选
-```
+- **旧数据平滑迁移**：如果浏览器里留有旧版 mock 模式的 `weekly-planner:mock`，首次启动时会自动迁进 `weekly-planner:data`，不丢记录。
+- **配额友好**：明细（`schedule_entries`）只保留最近 28 天，清理前先折成紧凑的 `daily_rollup` 永久保留；用上几年也只占几百 KB，远远碰不到浏览器 `localStorage` ~5MB 的上限。
+- **多标签页同步**：监听 `window` 的 `storage` 事件，同一浏览器里开了多个标签页时，另一页的改动会自动刷新回来。
+- **JSON 备份 / 恢复**：设置页最底下的「本地数据」卡片支持导出完整 JSON 备份（导出前先跑一次 `syncRollups` 确保汇总最新）、校验后导入恢复、一键载入示例数据以及清空数据。
 
 ## 结构
 
 ```
-db/0001_init.sql                    建表 + RLS（贴进 Supabase SQL Editor 跑）
-db/0002_entry_unique_constraint.sql 把部分唯一索引换成普通唯一约束
-db/0003_task_types.sql              类型改成 event / todo / habit（必须跑）
-db/0004_todo_progress.sql           待办加完成度和备注（必须跑）
-db/0005_flexible_blocks.sql         待办加时长区间（必须跑）
-db/0006_color_and_keep.sql          配色 + 排入后保留在待办（必须跑）
-db/0007_categories_and_rollup.sql   分类 + 每日汇总，统计的地基（必须跑）
-db/0008_category_colors.sql         六个默认分类的配色（只改数据，可选）
-db/0009_soft_delete.sql             删除改成打墓碑（必须跑）
-db/0010_fixed_categories.sql        分类加「固定开销」，统计能按自由时间算（可选）
 src/lib/
   dates.js        日期 / 周 / 时间换算，date-fns 封装
   habits.js       打卡颜色规则（>=100 绿 / >=50 黄 / 其余红）
@@ -228,13 +150,13 @@ src/lib/
   rollup.js       明细 -> 每日分类汇总
   stats.js        统计口径：EWMA / n 周平均 / min-max / 占比 / CSV
   colors.js       事项配色（睡觉一个色、工作一个色）
-scripts/palette-check.mjs   量调色板的色差（CIEDE2000）
-  mockSeed.js     本地模式的示例数据
-  supabaseClient.js
-  repo/mock.js      localStorage 实现
-  repo/supabase.js  Supabase 实现（接口与 mock 完全一致）
-src/state/usePlanner.js   数据加载 / 写入，组件只管渲染
+  sampleSeed.js   可选的一键示例数据
+  repo/local.js   localStorage 仓库（含迁移、配额保护与 JSON 备份/导入）
+  repo/errors.js  统一仓库错误（ROW_GONE / STORAGE_FULL）
+src/state/usePlanner.js   数据加载 / 写入 / 撤销栈 / 跨标签页同步
 src/components/           WeekView / DayView / Settings / Stats / Help / …
+scripts/palette-check.mjs 量调色板的色差（CIEDE2000）
+scripts/gen-icons.mjs     生成 PWA 图标
 docs/软件说明.md          面向「没看过代码也没用过」的人的整体说明
 ```
 
@@ -555,7 +477,7 @@ Week view 一条日程只画**一个**块，画哪一段按**条目状态**定
 **下次刷新它自己又长回来**。用户在 Day View 里删掉的任务刷新后重新出现，
 就是这个。
 
-改成打墓碑（`deleted_at`，`db/0009`）：坑还占着，生成器看得见、界面看不见。
+改成打墓碑（`deleted_at`）：坑还占着，生成器看得见、界面看不见。
 
 - `listEntries` 过滤掉墓碑，所以界面、统计、汇总都当它不存在
 - `listEntryKeys` **不**过滤 —— 它只给生成器用，就是要看见那个坑
@@ -839,14 +761,13 @@ CSV **长表**（`日期, 周, 分类, 计划分钟, 实际分钟, 次数`），
 - **改时间就是 reschedule**：原计划时间记进 `rescheduled_from`，状态置 `rescheduled`。
 - **完成不删计划**：左栏计划块变淡，右栏出现实际块，保留计划 vs 实际的对比。
 - **有没有计划时间决定去哪**：有时间的条目上时间轴，没时间的进 To do。
-- **4 周保留**：App 挂载时清理一次 `schedule_entries` / `habits_log` 的过期数据
-  （`RETENTION_DAYS = 28`），没有用 cron 或 Edge Function。
-  `templates` / `weekly_focus` / `special_days` 是配置，永久保留。
-  以后加统计功能时，统计结果单独落表，不受这个清理影响。
+- **4 周保留**：App 挂载时先重算汇总再清理超过 28 天的 `schedule_entries`
+  （`RETENTION_DAYS = 28`），避免本地存储无限膨胀。
+  `templates` / `categories` / `weekly_focus` / `special_days` / `habits_log` / `daily_rollup` 全部永久保留。
 
 ## PWA
 
-可以直接「添加到主屏幕 / 安装」，装完是独立窗口，断网也能打开（数据仍需联网）。
+可以直接「添加到主屏幕 / 安装」，装完是独立窗口，**断网也能完整使用**（界面走 service worker 缓存，数据走浏览器 `localStorage`）。
 
 - `public/manifest.webmanifest` — 名称、图标、独立窗口、主题色
 - `public/sw.js` — 手写的 service worker，没引 vite-plugin-pwa
@@ -854,7 +775,7 @@ CSV **长表**（`日期, 周, 分类, 计划分钟, 实际分钟, 次数`），
   `dist/sw.js`。**这一步不能省**：service worker 要到页面 load 之后才注册，
   首次访问的那批 JS/CSS 不经过它，只靠运行时缓存的话装完当场断网就是白屏。
   清单的哈希同时当缓存版本号，资源一变旧缓存自动清掉。
-- Supabase 的请求（跨域）一律不拦截不缓存 —— 缓存登录态和接口数据只会出怪问题。
+- 跨域请求一律不拦截不缓存。
 - 查缓存用 `caches.match(..., { ignoreVary: true })`：静态服务器会回
   `Vary: Origin`，而预缓存请求不带 Origin、页面上 crossorigin 的请求带，
   不加这个参数缓存明明有也读不到。
@@ -865,17 +786,11 @@ CSV **长表**（`日期, 周, 分类, 计划分钟, 实际分钟, 次数`），
 改图标改 `scripts/gen-icons.mjs` 后重新生成即可
 （要先 `npm i -D playwright`，它不在项目依赖里）。
 
-## 下一步
-
-- 每周统计（Step 2）。
-- 视图状态放进 URL：现在刷新会回到周视图。
-
 ## 部署
 
-步骤写在前面 [自己装一份](#自己装一份大约-15-分钟) 那节了，
-这里只补一句给开发者的：framework 选 Vite，环境变量
-`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`，
-预览部署的域名记得也加进 Supabase 的 Redirect URLs。
+纯静态 Vite 应用，**不需要任何环境变量或后端服务**。
+Vercel / Netlify / Cloudflare Pages / GitHub Pages 均可直接托管：
+framework 选 Vite（或构建命令 `npm run build`，输出目录 `dist`）。
 
 ## License
 
